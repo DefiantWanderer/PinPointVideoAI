@@ -181,9 +181,16 @@ def data_for_model(name, result):
     }
     lines = [f"These are {kinds[name]} ({len(result)} shown)."]
     for s in result:
-        misses = "; ".join(f"{labels[p]} {describe_miss(m)}" for p, m in s["misses"].items())
+        if s["misses"] is None:
+            misses = "no target was recorded, so misses are unknown."
+        else:
+            misses = "; ".join(f"{labels[p]} {describe_miss(m)}" for p, m in s["misses"].items())
+            misses += f". Total {s['total_miss']:g} boards off."
         lines.append(f"- Shot {s['id']} ({s['pins_standing_start']} pins before, {s['pins_standing_end']} left after, "
-                     f"{s['ball_speed_mph']} mph): {misses}. Total {s['total_miss']:g} boards off.")
+                     f"{s['ball_speed_mph']} mph): {misses}")
+    result = [s for s in result if s["misses"] is not None]
+    if not result:
+        return "\n".join(lines)
     lines.append("Pattern across these shots:")
     for point, label in labels.items():
         values = [s["misses"][point] for s in result]
@@ -205,11 +212,11 @@ def data_for_model(name, result):
 # Return the message to show when a function matched no shots, or None if it found some.
 def no_match_message(name, result):
     if name == "get_accuracy" and result["shot_count"] == 0:
-        return "There are no shots with all 10 pins standing in your data yet, so I can't measure your accuracy."
+        return "There are no shots with all 10 pins standing and a recorded target in your data yet, so I can't measure your accuracy."
     if name == "get_strike_shots" and not result:
         return "There are no strikes in your shot data yet. Keep bowling! You can ask to see your best shots instead."
     if not result:
-        return "There are no shots in your data yet. Add some to data/shots.json and ask again."
+        return "There are no shots with recorded targets in your data yet. Add some to data/shots.json and ask again."
     return None
 
 

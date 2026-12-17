@@ -22,7 +22,10 @@ def shot_card(shot):
         "pins_standing_end": shot["pins_standing_end"],
         "ball_speed_mph": shot["ball_speed_mph"],
         "total_miss": shot["total_miss"],
-        "misses": {point: coach.describe_miss(miss) for point, miss in shot["misses"].items()},
+        "misses": {
+            point: coach.describe_miss(shot["misses"][point]) if shot["misses"] else "no target recorded"
+            for point in shots.POINTS
+        },
         "video": name,
         "video_url": url_for("static", filename=f"videos/{name}") if exists else None,
     }

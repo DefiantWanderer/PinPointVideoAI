@@ -1,4 +1,4 @@
-"""Quick check of the four functions against the sample data. Run: python test_shots.py"""
+"""Quick check of the four functions against data/shots.json. Run: python test_shots.py"""
 
 import shots
 
@@ -21,9 +21,10 @@ def main():
     for title, group in (("Worst", worst), ("Best", best), ("Strikes", strikes)):
         print(f"\n{title}:")
         for s in group:
-            print(f"  #{s['id']:>2}  total miss {s['total_miss']:5.1f}  {s['video']}")
+            miss = "no target" if s["total_miss"] is None else f"{s['total_miss']:5.1f}"
+            print(f"  #{s['id']}  total miss {miss}  {s['video']}")
 
-    totals = sorted(shots.with_misses(s)["total_miss"] for s in data)
+    totals = sorted(shots.with_misses(s)["total_miss"] for s in data if shots.has_targets(s))
     assert [s["total_miss"] for s in worst] == totals[::-1][:3]
     assert [s["total_miss"] for s in best] == totals[:3]
     assert all(s["pins_standing_start"] == 10 and s["pins_standing_end"] == 0 for s in strikes)
