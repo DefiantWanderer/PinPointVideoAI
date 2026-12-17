@@ -124,6 +124,10 @@
     .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
     .legend .actual::before { background: var(--cyan); }
     .legend .target::before { border: 1.5px solid var(--amber); box-sizing: border-box; }
+    .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .badge { flex: none; padding: 3px 9px; font-family: var(--display); font-size: 15px; font-weight: 700; line-height: 1.2; text-transform: uppercase; color: var(--void); border-radius: 2px; }
+    .badge.converted { background: var(--green); }
+    .badge.missed { background: var(--pink); }
     .card.strike { border-top-color: var(--green); }
     .card.strike h3, .card.strike li:first-child { color: var(--green); }
 
@@ -148,7 +152,7 @@
 
   <main>
     <h1>Bowling Coach AI</h1>
-    <p class="sub">Ask about your shots: your accuracy, best shots, worst shots or strikes.</p>
+    <p class="sub">Ask about your shots: your accuracy, best shots, worst shots, strikes or spares.</p>
     <div class="examples">
       <p class="examples-label">Questions you can ask</p>
       <div id="examples"></div>
@@ -185,7 +189,8 @@
       "Show me my best shots",
       "Show me my worst shots",
       "What went wrong on my worst shots?",
-      "Show me my strikes"
+      "Show me my strikes",
+      "Show me my spares"
     ];
     const suggestions = document.getElementById("suggestions");
     let matches = [];
@@ -275,10 +280,20 @@
         const cx = x(5 + i * 5), cy = 205 - (3 - Math.abs(i - 3)) * 7;
         svg.append(svgEl("path", { d: `M${cx} ${cy - 5}l4 9h-8z`, fill: "var(--iron)" }));
       }
-      const line = values => rows.map(([key, , y]) => x(values[key]) + "," + y).join(" ");
+      // A smooth curve through the three measured points (Catmull-Rom spline written as cubic Beziers).
+      const curve = values => {
+        const p = rows.map(([key, , y]) => [x(values[key]), y]);
+        let d = "M" + p[0].join(" ");
+        for (let i = 0; i < p.length - 1; i++) {
+          const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c;
+          d += "C" + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+                      c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]].join(" ");
+        }
+        return d;
+      };
       if (shot.targets)
-        svg.append(svgEl("polyline", { points: line(shot.targets), fill: "none", stroke: "var(--amber)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
-      svg.append(svgEl("polyline", { points: line(shot.boards), fill: "none", stroke: "var(--cyan)", "stroke-width": 2, "stroke-linejoin": "round" }));
+        svg.append(svgEl("path", { d: curve(shot.targets), fill: "none", stroke: "var(--amber)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+      svg.append(svgEl("path", { d: curve(shot.boards), fill: "none", stroke: "var(--cyan)", "stroke-width": 2, "stroke-linejoin": "round" }));
       for (const [key, label, y] of rows) {
         if (shot.targets)
           svg.append(svgEl("circle", { cx: x(shot.targets[key]), cy: y, r: 6, fill: "none", stroke: "var(--amber)", "stroke-width": 1.5 }));
@@ -320,7 +335,16 @@
       const node = el("div");
       node.className = "card";
       node.classList.toggle("strike", shot.pins_standing_start === 10 && shot.pins_standing_end === 0);
-      node.append(el("h3", "Shot " + shot.id));
+      const head = el("div");
+      head.className = "card-head";
+      head.append(el("h3", shot.id));
+      if (shot.pins_standing_start < 10) {
+        const converted = shot.pins_standing_end === 0;
+        const badge = el("span", converted ? "Converted!" : "Missed!");
+        badge.className = "badge " + (converted ? "converted" : "missed");
+        head.append(badge);
+      }
+      node.append(head);
       if (shot.video_url) {
         const player = el("video");
         player.controls = true;

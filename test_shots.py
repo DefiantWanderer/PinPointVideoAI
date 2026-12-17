@@ -18,7 +18,8 @@ def main():
     worst = shots.get_worst_shots()
     best = shots.get_best_shots()
     strikes = shots.get_strike_shots()
-    for title, group in (("Worst", worst), ("Best", best), ("Strikes", strikes)):
+    spares = shots.get_spare_shots()
+    for title, group in (("Worst", worst), ("Best", best), ("Strikes", strikes), ("Spares", spares)):
         print(f"\n{title}:")
         for s in group:
             miss = "no target" if s["total_miss"] is None else f"{s['total_miss']:5.1f}"
@@ -28,6 +29,7 @@ def main():
     assert [s["total_miss"] for s in worst] == totals[::-1][:3]
     assert [s["total_miss"] for s in best] == totals[:3]
     assert all(s["pins_standing_start"] == 10 and s["pins_standing_end"] == 0 for s in strikes)
+    assert all(0 < s["pins_standing_start"] < 10 for s in spares)
     print("\nAll checks passed.")
 
 

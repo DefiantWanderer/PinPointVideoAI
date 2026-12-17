@@ -1,4 +1,4 @@
-"""The four shot-analysis functions: plain Python, no AI."""
+"""The shot-analysis functions: plain Python, no AI."""
 
 import json
 import math
@@ -104,3 +104,8 @@ def get_strike_shots():
         with_misses(s) for s in load_shots()
         if s["pins_standing_start"] == 10 and s["pins_standing_end"] == 0
     ]
+
+
+# Return every spare attempt (fewer than 10 pins standing at the start), converted or not.
+def get_spare_shots():
+    return [with_misses(s) for s in load_shots() if 0 < s["pins_standing_start"] < 10]

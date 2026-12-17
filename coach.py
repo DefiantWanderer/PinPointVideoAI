@@ -18,7 +18,7 @@ import shots
 SYSTEM_PROMPT = """You are a friendly bowling coach for a beginner.
 
 You have tools that look up the bowler's recorded shots.
-- For any question about the bowler's shots, aim, accuracy, misses, strikes or how to improve, call exactly one tool, the one that best fits.
+- For any question about the bowler's shots, aim, accuracy, misses, strikes, spares or how to improve, call exactly one tool, the one that best fits.
 - If the question is not about their bowling, do not call a tool. Politely decline and say you only coach from their shot data.
 
 When you have a tool result, write the answer:
@@ -49,7 +49,7 @@ PROVIDERS = {
 
 OFF_TOPIC_MESSAGE = (
     "Sorry, I can only coach from your recorded bowling shots. "
-    'Try something like "How accurate am I?", "Show me my worst shots" or "Show me my strikes".'
+    'Try something like "How accurate am I?", "Show me my worst shots", "Show me my strikes" or "Show me my spares".'
 )
 
 
@@ -81,6 +81,12 @@ TOOLS = [
     {"type": "function", "function": {
         "name": "get_strike_shots",
         "description": "Every strike: all 10 pins knocked down with the first ball. Use for questions about strikes.",
+        "parameters": {"type": "object", "properties": {}},
+    }},
+    {"type": "function", "function": {
+        "name": "get_spare_shots",
+        "description": "Every spare attempt (fewer than 10 pins standing before the shot), and how many were converted. "
+                       "Use for questions about spares or picking up remaining pins.",
         "parameters": {"type": "object", "properties": {}},
     }},
 ]
@@ -141,6 +147,8 @@ def run_tool(name, raw_arguments):
         return shots.get_accuracy()
     if name == "get_strike_shots":
         return shots.get_strike_shots()
+    if name == "get_spare_shots":
+        return shots.get_spare_shots()
     if name in ("get_worst_shots", "get_best_shots"):
         try:
             n = min(max(int(json.loads(raw_arguments or "{}").get("n", 3)), 1), 10)
@@ -174,6 +182,21 @@ def data_for_model(name, result):
         lines.append(f"Suggested tip: practise hitting the same board at the {labels[widest]} on every shot.")
         return "\n".join(lines)
 
+    if name == "get_spare_shots":
+        converted = sum(s["pins_standing_end"] == 0 for s in result)
+        lines = [f"The bowler had {len(result)} spare attempts: {converted} converted and {len(result) - converted} missed."]
+        rates = {}
+        for pins in sorted({s["pins_standing_start"] for s in result}):
+            group = [s for s in result if s["pins_standing_start"] == pins]
+            made = sum(s["pins_standing_end"] == 0 for s in group)
+            rates[pins] = made / len(group)
+            lines.append(f"- With {pins} {'pin' if pins == 1 else 'pins'} standing: converted {made} of {len(group)}.")
+        hardest = min(rates, key=rates.get)
+        if rates[hardest] < 1:
+            lines.append(f"Suggested tip: practise spares with {hardest} {'pin' if hardest == 1 else 'pins'} standing, "
+                         "which has the lowest conversion rate.")
+        return "\n".join(lines)
+
     kinds = {
         "get_worst_shots": "the shots that missed their targets by the most, worst first",
         "get_best_shots": "the shots that came closest to their targets, best first",
@@ -186,7 +209,8 @@ def data_for_model(name, result):
         else:
             misses = "; ".join(f"{labels[p]} {describe_miss(m)}" for p, m in s["misses"].items())
             misses += "."  # The summed miss is left out: the model misreads it as a distance.
-        lines.append(f"- Shot {s['id']} ({s['pins_standing_start']} pins before, {s['pins_standing_end']} left after, "
+        number = str(s["id"]).split("_Shot_")[-1]  # Without the date, which the model misreads.
+        lines.append(f"- Shot {number} ({s['pins_standing_start']} pins before, {s['pins_standing_end']} left after, "
                      f"{s['ball_speed_mph']} mph): {misses}")
     result = [s for s in result if s["misses"] is not None]
     if not result:
@@ -215,6 +239,8 @@ def no_match_message(name, result):
         return "There are no shots with all 10 pins standing and a recorded target in your data yet, so I can't measure your accuracy."
     if name == "get_strike_shots" and not result:
         return "There are no strikes in your shot data yet. Keep bowling! You can ask to see your best shots instead."
+    if name == "get_spare_shots" and not result:
+        return "There are no spare attempts in your shot data yet."
     if not result:
         return "There are no shots with recorded targets in your data yet. Add some to data/shots.json and ask again."
     return None
@@ -255,6 +281,7 @@ def answer_question(question):
     ]
     reply = ask_model(client, provider, model, extra_body, messages)
     text = re.sub(r"<think>.*?</think>", "", reply.content or "", flags=re.DOTALL).strip()
+    text = re.sub(r"(?im)^\W*Suggested tip:.*\n*", "", text).strip()  # The model sometimes echoes this instruction.
     if not text:
         raise CoachError("The AI returned an empty answer. Please try asking again.")
 
