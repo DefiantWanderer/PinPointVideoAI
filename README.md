@@ -31,8 +31,8 @@ A question takes two model calls and about 1,250 to 1,650 tokens in total (measu
 
 1. Clone the repo and enter it:
    ```sh
-   git clone https://github.com/<your-username>/<your-repo>.git
-   cd <your-repo>
+   git clone https://github.com/DefiantWanderer/PinPointVideo.git
+   cd PinPointVideo
    ```
 2. Create and activate a virtual environment:
    ```sh
@@ -54,25 +54,25 @@ A question takes two model calls and about 1,250 to 1,650 tokens in total (measu
    python app.py
    ```
 
-To check the analysis functions without any model, run `python test_shots.py`. To add your own clips, see [static/videos/README.md](static/videos/README.md) (only add clips that show you and nobody else).
+To check the analysis functions without any model, run `python test_shots.py`. The repo includes 38 recorded shots and their clips. To use your own data and clips, see [static/videos/README.md](static/videos/README.md).
 
 ## Usage examples
 
-Real output from the app, running `qwen2.5` on Ollama against the included sample data. Wording varies between runs.
+Real output from the app, running `qwen2.5` on Ollama against the included shot data. Wording varies between runs.
 
 **Q: Show me my worst shots**
 
-> Based on your worst shots, you are consistently missing to the right at the entry point. The ball is laying down and crossing the arrows to the right, but the issue is most pronounced at the entry where the ball is veering right of the target.
+> Your worst shots tend to miss to the left at the laydown point. The arrows and entry points also show a leftward lean.
 >
-> Tip: Try bringing the ball further left at the entry to correct the rightward lean.
+> Tip: Try bringing the ball slightly further to the right at the laydown point.
 
-*Shown with the clips and measurements for shots 26, 27 and 1.*
+*Shown with the clips and measurements for the three shots furthest from their targets.*
 
 **Q: How accurate am I?**
 
-> Your accuracy is good, but the entry point is the least consistent.
+> Your accuracy shows a tendency to miss shots to the left. The laydown is the least consistent measuring point.
 >
-> Tip: Practise hitting the same board at the entry on every shot.
+> Tip: Practise hitting the same board at the laydown on every shot.
 
 **Q: What's the weather tomorrow?**
 
@@ -80,12 +80,13 @@ Real output from the app, running `qwen2.5` on Ollama against the included sampl
 
 ## Known limitations
 
-- **The wording can still be wrong.** Python computes the numbers, but a small model writes the prose and can overgeneralise. In the first example above, shot 1 actually laid down 2.5 boards *left*, which "laying down ... to the right" glosses over. The measurements on each video card come straight from the data and are the source of truth.
+- **The wording can still be wrong.** Python computes the numbers, but a small model writes the prose and can overgeneralise or add claims the data does not support, such as saying a shot hit the pocket. The measurements on each video card come straight from the data and are the source of truth.
 - **It only answers four kinds of question, one at a time.** There is no chat history, and a question needing two functions ("compare my strikes to my worst shots") gets only one. A bowling question the model fails to match to a function receives the off-topic reply.
 - **Left/right assumes a right-handed bowler** (board numbers increase to the left). Directions would be reversed for a left-hander.
 - **The AI never watches the video.** It cannot comment on footwork, release or body position, and does not know about lane oil or which pins were left standing.
 - **"Best" and "worst" are a simple sum** of the misses at the three points, weighted equally, and include spare attempts as well as first balls.
-- **The sample data is fictional** and no video clips are included.
+- **The dataset is small and partly incomplete**: 38 shots from one bowler, 6 of them recorded without targets. Those 6 are left out of accuracy and best/worst.
+- **Spare attempts are measured against whatever target was recorded**, which in this data is often the strike line. A deliberate cross-lane spare shot can therefore rank as one of the "worst" shots.
 
 ## Future improvements
 
