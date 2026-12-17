@@ -124,6 +124,7 @@ def get_stats():
     first = [s for s in data if s["pins_standing_start"] == 10]
     spares = [s for s in data if 0 < s["pins_standing_start"] < 10]
 
+    # Return the attempt count, number that cleared all pins, success percentage and average speed for a group of shots.
     def summary(group):
         made = sum(s["pins_standing_end"] == 0 for s in group)
         return {
