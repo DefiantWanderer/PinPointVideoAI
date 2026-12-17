@@ -141,6 +141,20 @@
     .stat small { display: block; margin-top: 6px; font-size: 12px; color: var(--ash); }
     .stat ul { list-style: none; margin: 8px 0 0; padding: 0; color: var(--white); }
     .stat li { padding: 6px 0; border-top: 1px solid var(--smoke); }
+    .path-row { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 20px; align-items: start; margin-top: 8px; }
+    .path-row ul { margin-top: 0; }
+    .path-row .lane { margin-top: 0; }
+    .legend .outlier::before { background: var(--pink); }
+    #breakdown { display: grid; gap: 8px; max-width: 760px; margin-top: 8px; }
+    #breakdown:empty { display: none; }
+    .table-card { padding: 16px 20px; background: var(--raised); border-radius: 6px; min-width: 0; }
+    .table-card h3 { margin: 0 0 8px; font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--violet); }
+    .table-scroll { overflow-x: auto; }
+    .table-card table { width: 100%; min-width: 420px; border-collapse: collapse; table-layout: fixed; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .table-card th, .table-card td { padding: 7px 6px; text-align: right; white-space: nowrap; }
+    .table-card th { font-weight: 600; color: var(--ash); }
+    .table-card td { border-top: 1px solid var(--smoke); }
+    .table-card th:first-child, .table-card td:first-child { text-align: left; color: var(--white); }
     .card.strike { border-top-color: var(--green); }
     .card.strike h3, .card.strike li:first-child { color: var(--green); }
 
@@ -149,6 +163,7 @@
       form { flex-direction: column; align-items: stretch; }
       .field { flex: none; }
       .card { justify-self: center; }
+      .path-row { grid-template-columns: minmax(0, 1fr); }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -179,6 +194,7 @@
       <button id="ask">Ask</button>
     </form>
     <div id="answer" role="status"></div>
+    <div id="breakdown"></div>
     <div id="stats"></div>
     <div id="videos"></div>
   </main>
@@ -190,6 +206,7 @@
     const answer = document.getElementById("answer");
     const videos = document.getElementById("videos");
     const statsBox = document.getElementById("stats");
+    const breakdownBox = document.getElementById("breakdown");
 
     // Show text in the answer area, styled as an error when isError is true.
     function show(text, isError) {
@@ -279,15 +296,13 @@
       return node;
     }
 
-    // Draw a top-down lane showing where the ball was, and where it was aimed, at the three measured points.
-    function laneDiagram(shot) {
+    // Draw an empty top-down lane and return it with the helpers needed to plot board numbers on it.
+    function laneBase(label) {
       const left = 50, width = 117;
       const rows = [["laydown", "Laydown", 300], ["arrow", "Arrows", 205], ["entry", "Entry", 62]];
       // Board 1 is on the right (right-handed numbering); values off the lane are drawn at its edge.
       const x = board => left + (39.5 - Math.min(39.5, Math.max(0.5, board))) / 39 * width;
-      // Spare attempts aim at whichever pins are left, so no target is drawn for them.
-      const targets = shot.pins_standing_start < 10 ? null : shot.targets;
-      const svg = svgEl("svg", { viewBox: "0 0 210 330", role: "img", "aria-label": "Lane diagram for shot " + shot.id });
+      const svg = svgEl("svg", { viewBox: "0 0 210 330", role: "img", "aria-label": label });
       svg.append(svgEl("rect", { x: left, y: 8, width: width, height: 310, rx: 2, fill: "var(--void)", stroke: "var(--smoke)" }));
       for (let b = 5; b < 39; b += 5)
         svg.append(svgEl("line", { x1: x(b), x2: x(b), y1: 8, y2: 318, stroke: "var(--smoke)", "stroke-width": .5 }));
@@ -309,6 +324,76 @@
         }
         return d;
       };
+      return { svg, x, rows, curve, left, width };
+    }
+
+    // Draw every ball path on one lane, with shots that contain an outlier point drawn faintly.
+    function pathDiagram(path) {
+      const { svg, x, rows, curve, left } = laneBase("Lane diagram of " + path.shots.length + " ball paths");
+      for (const shot of path.shots) {
+        const outlier = rows.some(([key]) => shot[key] > path[key].left || shot[key] < path[key].right);
+        svg.append(svgEl("path", { d: curve(shot), fill: "none", stroke: outlier ? "var(--pink)" : "var(--cyan)",
+          "stroke-width": 1.2, "stroke-opacity": outlier ? .4 : .55, "stroke-linecap": "round" }));
+      }
+      for (const [, label, y] of rows)
+        svg.append(svgEl("text", { x: left - 5, y: y + 3, "text-anchor": "end", fill: "var(--ash)" }, label));
+      const box = el("div");
+      box.className = "lane";
+      const legend = el("div");
+      legend.className = "legend";
+      const usual = el("span", "Shot");
+      usual.className = "actual";
+      const odd = el("span", "Has an outlier");
+      odd.className = "outlier";
+      legend.append(usual, odd);
+      box.append(svg, legend);
+      return box;
+    }
+
+    // Build the aligned tables of misses per shot and the left/right pattern across them.
+    function breakdownTables(list) {
+      const points = [["laydown", "Laydown"], ["arrow", "Arrows"], ["entry", "Entry"]];
+      const table = (title, headings, rows) => {
+        const wrap = el("div");
+        wrap.className = "table-card";
+        const t = el("table");
+        const head = t.createTHead().insertRow();
+        headings.forEach(h => head.append(el("th", h)));
+        const body = t.createTBody();
+        for (const cells of rows) {
+          const tr = body.insertRow();
+          cells.forEach(c => tr.append(el("td", c)));
+        }
+        const scroll = el("div");
+        scroll.className = "table-scroll";
+        scroll.append(t);
+        wrap.append(el("h3", title), scroll);
+        return wrap;
+      };
+      const shotName = s => (String(s.id).match(/\((Shot \d+)\)/) || [null, s.id])[1];
+      const miss = (s, key) => {
+        if (!s.targets) return "No target";
+        const d = Math.round((s.boards[key] - s.targets[key]) * 10) / 10;
+        return d === 0 ? "On target" : Math.abs(d).toFixed(1) + (d > 0 ? " Left" : " Right");
+      };
+      const measured = list.filter(s => s.targets);
+      const box = document.createDocumentFragment();
+      box.append(table("Boards from target", ["Shot", ...points.map(p => p[1])],
+        list.map(s => [shotName(s), ...points.map(([key]) => miss(s, key))])));
+      if (measured.length)
+        box.append(table("Pattern across these shots", ["", "Left", "Right", "On target"],
+          points.map(([key, label]) => {
+            const d = measured.map(s => s.boards[key] - s.targets[key]);
+            return [label, d.filter(v => v > 0).length, d.filter(v => v < 0).length, d.filter(v => v === 0).length];
+          })));
+      return box;
+    }
+
+    // Draw a top-down lane showing where the ball was, and where it was aimed, at the three measured points.
+    function laneDiagram(shot) {
+      // Spare attempts aim at whichever pins are left, so no target is drawn for them.
+      const targets = shot.pins_standing_start < 10 ? null : shot.targets;
+      const { svg, x, rows, curve, left, width } = laneBase("Lane diagram for shot " + shot.id);
       if (targets)
         svg.append(svgEl("path", { d: curve(targets), fill: "none", stroke: "var(--amber)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
       svg.append(svgEl("path", { d: curve(shot.boards), fill: "none", stroke: "var(--cyan)", "stroke-width": 2, "stroke-linejoin": "round" }));
@@ -401,7 +486,12 @@
           item.append(el("small", p.used + " shots" + (p.excluded ? ", " + p.excluded + (p.excluded === 1 ? " outlier" : " outliers") + " ignored" : "")));
           list.append(item);
         }
-        path.append(list, el("small", "Furthest left to furthest right, for first balls aimed at 5-5-15, with outliers ignored"));
+        const info = el("div");
+        info.append(list, el("small", "Furthest left to furthest right, for first balls aimed at 5-5-15, with outliers ignored"));
+        const row = el("div");
+        row.className = "path-row";
+        row.append(info, pathDiagram(stats.ball_path));
+        path.append(row);
       } else {
         path.append(el("small", "No data"));
       }
@@ -457,6 +547,7 @@
       event.preventDefault();
       videos.replaceChildren();
       statsBox.replaceChildren();
+      breakdownBox.replaceChildren();
       if (!input.value.trim()) return show("Please type a question about your shots first.", true);
       button.disabled = true;
       show("Looking at your shots... (a local model can take 10-30 seconds)");
@@ -470,6 +561,7 @@
         if (data.error) return show(data.error, true);
         show(data.answer);
         if (data.stats) statsBox.replaceChildren(...statTiles(data.stats));
+        if (data.breakdown && data.videos.length) breakdownBox.replaceChildren(breakdownTables(data.videos));
         videos.replaceChildren(...data.videos.map(card));
       } catch (err) {
         show("Could not reach the app server. Is it still running?", true);

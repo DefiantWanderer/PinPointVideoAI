@@ -134,7 +134,7 @@ def get_stats():
 
     # The ball path only compares first balls aimed at the same line, so different targets don't widen it.
     aimed = [s for s in first if all(s[f"target_{p}"] == BALL_PATH_TARGET[p] for p in POINTS)]
-    path = {} if aimed else None
+    path = {"shots": [{p: s[f"{p}_board"] for p in POINTS} for s in aimed]} if aimed else None
     for p in POINTS if aimed else ():
         kept = without_outliers([s[f"{p}_board"] for s in aimed])
         # Boards are numbered from the right, so the highest board is the furthest left.

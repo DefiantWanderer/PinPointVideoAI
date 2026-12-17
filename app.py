@@ -49,7 +49,8 @@ def ask():
     try:
         result = coach.answer_question(question)
         videos = [shot_card(s) for s in result["shots"]]
-        return jsonify(answer=result["answer"], videos=videos, stats=result.get("stats"))
+        return jsonify(answer=result["answer"], videos=videos, stats=result.get("stats"),
+                       breakdown=result["function"] in coach.TABLE_FUNCTIONS)
     except (coach.CoachError, shots.DataError) as e:
         return jsonify(error=str(e)), 200
     except Exception:

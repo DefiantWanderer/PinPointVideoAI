@@ -47,6 +47,9 @@ PROVIDERS = {
     },
 }
 
+# Functions whose per-shot numbers are shown as tables on the page.
+TABLE_FUNCTIONS = {"get_strike_shots", "get_best_shots", "get_worst_shots"}
+
 OFF_TOPIC_MESSAGE = (
     "Sorry, I can only coach from your recorded bowling shots. "
     'Try something like "How accurate am I?", "Show me my worst shots", "Show me my strikes" or "Show me my spares".'
@@ -176,7 +179,7 @@ def describe_miss(miss):
 
 # Turn a function result into video-free sentences, with every comparison already worked out for the model.
 def data_for_model(name, result):
-    labels = {"laydown": "laydown", "arrow": "arrows", "entry": "entry"}
+    labels = {"laydown": "Laydown", "arrow": "Arrows", "entry": "Entry"}
     if name == "get_accuracy":
         lines = [f"Accuracy over {result['shot_count']} first-ball shots."]
         for point, label in labels.items():
@@ -224,7 +227,9 @@ def data_for_model(name, result):
         "get_best_shots": "the shots that came closest to their targets, best first",
         "get_strike_shots": "all of the bowler's strikes",
     }
-    lines = [f"These are {kinds[name]} ({len(result)} shown)."]
+    lines = [f"These are {kinds[name]} ({len(result)} shown).",
+             "The numbers for each shot and the pattern are already displayed to the bowler in tables. "
+             "Do not list or repeat them. Write only one or two sentences of summary, then the tip."]
     for s in result:
         if s["misses"] is None:
             misses = "no target was recorded, so misses are unknown."
@@ -307,6 +312,9 @@ def answer_question(question):
     reply = ask_model(client, provider, model, extra_body, messages)
     text = re.sub(r"<think>.*?</think>", "", reply.content or "", flags=re.DOTALL).strip()
     text = re.sub(r"(?im)^\W*Suggested tip:.*\n*", "", text).strip()  # The model sometimes echoes this instruction.
+    if name in TABLE_FUNCTIONS:  # The page draws these as aligned tables, so drop any copy the model typed out.
+        listing = r"(?im)^\s*(?:[-*\u2022]|\d+\.|\W*(?:shot \d|pattern across|measuring point with|here are)).*(?:\n|$)"
+        text = re.sub(r"\n{3,}", "\n\n", re.sub(listing, "", text)).strip()
     if not text:
         raise CoachError("The AI returned an empty answer. Please try asking again.")
 
