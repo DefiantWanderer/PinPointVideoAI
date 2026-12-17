@@ -351,6 +351,11 @@
       return box;
     }
 
+    // Format a speed in mph with its km/h equivalent in brackets.
+    function formatSpeed(mph) {
+      return mph + " mph (" + (mph * 1.609344).toFixed(1) + " km/h)";
+    }
+
     // Build the list row for one measuring point, coloring the miss by how far it was from the target.
     function missRow(shot, key, label) {
       const row = el("li");
@@ -383,7 +388,7 @@
         return node;
       };
       const percent = g => g.attempts ? g.percentage + "%" : "No data";
-      const speed = g => g.attempts ? g.avg_speed_mph + " mph" : "No data";
+      const speed = g => g.attempts ? formatSpeed(g.avg_speed_mph) : "No data";
       const path = el("div");
       path.className = "stat path";
       path.append(el("h3", "Ball path"));
@@ -441,7 +446,7 @@
         missRow(shot, "laydown", "Laydown"),
         missRow(shot, "arrow", "Arrows"),
         missRow(shot, "entry", "Entry"),
-        el("li", "Speed: " + shot.ball_speed_mph + " mph")
+        el("li", "Speed: " + formatSpeed(shot.ball_speed_mph))
       );
       node.append(list);
       return node;
