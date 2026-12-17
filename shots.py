@@ -86,9 +86,10 @@ def get_accuracy():
     return result
 
 
-# Return the n shots with the largest combined miss across all three targets, worst first.
+# Return the n first-ball shots (10 pins at the start) with the largest combined miss, worst first.
 def get_worst_shots(n=3):
-    measurable = map(with_misses, filter(has_targets, load_shots()))
+    first_balls = [s for s in load_shots() if s["pins_standing_start"] == 10 and has_targets(s)]
+    measurable = map(with_misses, first_balls)
     ranked = sorted(measurable, key=lambda s: s["total_miss"], reverse=True)
     return ranked[:max(n, 0)]
 

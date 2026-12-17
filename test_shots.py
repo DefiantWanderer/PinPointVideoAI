@@ -26,7 +26,10 @@ def main():
             print(f"  #{s['id']}  total miss {miss}  {s['video']}")
 
     totals = sorted(shots.with_misses(s)["total_miss"] for s in data if shots.has_targets(s))
-    assert [s["total_miss"] for s in worst] == totals[::-1][:3]
+    first_totals = sorted(shots.with_misses(s)["total_miss"] for s in data
+                          if shots.has_targets(s) and s["pins_standing_start"] == 10)
+    assert all(s["pins_standing_start"] == 10 for s in worst)
+    assert [s["total_miss"] for s in worst] == first_totals[::-1][:3]
     assert [s["total_miss"] for s in best] == totals[:3]
     assert all(s["pins_standing_start"] == 10 and s["pins_standing_end"] == 0 for s in strikes)
     assert all(0 < s["pins_standing_start"] < 10 for s in spares)

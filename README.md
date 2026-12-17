@@ -84,9 +84,9 @@ Real output from the app, running `qwen2.5` on Ollama against the included shot 
 - **It only answers six kinds of question, one at a time.** There is no chat history, and a question needing two functions ("compare my strikes to my worst shots") gets only one. A bowling question the model fails to match to a function receives the off-topic reply.
 - **Left/right assumes a right-handed bowler** (board numbers increase to the left). Directions would be reversed for a left-hander.
 - **The AI never watches the video.** It cannot comment on footwork, release or body position, and does not know about lane oil or which pins were left standing.
-- **"Best" and "worst" are a simple sum** of the misses at the three points, weighted equally, and include spare attempts as well as first balls.
+- **"Best" and "worst" are a simple sum** of the misses at the three points, weighted equally. Worst shots only considers first balls (10 pins standing); best shots also includes spare attempts.
 - **The dataset is small and partly incomplete**: 38 shots from one bowler, 6 of them recorded without targets. Those 6 are left out of accuracy and best/worst.
-- **Spare attempts are measured against whatever target was recorded**, which in this data is often the strike line. A deliberate cross-lane spare shot can therefore rank as one of the "worst" shots.
+- **Spare attempts are measured against whatever target was recorded**, which in this data is often the strike line, so their misses are not very meaningful.
 
 ## Future improvements
 

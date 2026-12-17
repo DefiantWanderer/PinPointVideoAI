@@ -73,7 +73,7 @@ TOOLS = [
     }},
     {"type": "function", "function": {
         "name": "get_worst_shots",
-        "description": "The shots that missed their targets by the most. Use for worst, bad or off-target shots.",
+        "description": "The first-ball shots (10 pins standing) that missed their targets by the most. Use for worst, bad or off-target shots.",
         "parameters": _count_param("How many shots to return, 1 to 10. Default 3."),
     }},
     {"type": "function", "function": {
