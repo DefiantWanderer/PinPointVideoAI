@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bowling Coach AI</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f3f4f6; color: #1f2937; margin: 0; }
+    main { max-width: 900px; margin: 0 auto; padding: 32px 16px; }
+    h1 { margin: 0 0 4px; }
+    .sub { color: #6b7280; margin: 0 0 24px; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; min-width: 0; padding: 12px; font-size: 16px; border: 1px solid #d1d5db; border-radius: 8px; }
+    button { padding: 12px 20px; font-size: 16px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; }
+    button:disabled { background: #9ca3af; cursor: wait; }
+    #answer { display: none; margin-top: 24px; padding: 16px; background: #fff; border-radius: 8px; white-space: pre-wrap; line-height: 1.5; }
+    #answer.error { background: #fef2f2; color: #991b1b; }
+    #videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 16px; }
+    .card { background: #fff; border-radius: 8px; padding: 12px; font-size: 14px; }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card video, .placeholder { width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: #111827; }
+    .placeholder { display: flex; align-items: center; justify-content: center; text-align: center; color: #9ca3af; }
+    .card ul { margin: 8px 0 0; padding-left: 18px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Bowling Coach AI</h1>
+    <p class="sub">Ask about your shots: your accuracy, best shots, worst shots or strikes.</p>
+    <form id="form">
+      <input id="question" type="text" maxlength="500" placeholder="e.g. What went wrong on my worst shots?" aria-label="Your question">
+      <button id="ask">Ask</button>
+    </form>
+    <div id="answer" role="status"></div>
+    <div id="videos"></div>
+  </main>
+
+  <script>
+    const form = document.getElementById("form");
+    const input = document.getElementById("question");
+    const button = document.getElementById("ask");
+    const answer = document.getElementById("answer");
+    const videos = document.getElementById("videos");
+
+    // Show text in the answer area, styled as an error when isError is true.
+    function show(text, isError) {
+      answer.textContent = text;
+      answer.classList.toggle("error", !!isError);
+      answer.style.display = "block";
+    }
+
+    // Create an element of the given tag containing the given text.
+    function el(tag, text) {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    // Build the placeholder box shown in place of a clip that cannot be played.
+    function placeholder(text) {
+      const box = el("div", text);
+      box.className = "placeholder";
+      return box;
+    }
+
+    // Build the card for one shot: its clip (or a placeholder) and its measured misses.
+    function card(shot) {
+      const node = el("div");
+      node.className = "card";
+      node.append(el("h3", "Shot " + shot.id));
+      if (shot.video_url) {
+        const player = el("video");
+        player.controls = true;
+        player.preload = "metadata";
+        player.addEventListener("error", () => player.replaceWith(placeholder("This clip could not be played (" + shot.video + ")")));
+        player.src = shot.video_url;
+        node.append(player);
+      } else {
+        node.append(placeholder("No clip added yet (" + shot.video + ")"));
+      }
+      const list = el("ul");
+      list.append(
+        el("li", "Pins: " + shot.pins_standing_start + " before, " + shot.pins_standing_end + " left"),
+        el("li", "Laydown: " + shot.misses.laydown),
+        el("li", "Arrows: " + shot.misses.arrow),
+        el("li", "Entry: " + shot.misses.entry),
+        el("li", "Speed: " + shot.ball_speed_mph + " mph")
+      );
+      node.append(list);
+      return node;
+    }
+
+    // Send the question to the backend and render the answer, the clips, or the error.
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      videos.replaceChildren();
+      if (!input.value.trim()) return show("Please type a question about your shots first.", true);
+      button.disabled = true;
+      show("Looking at your shots... (a local model can take 10-30 seconds)");
+      try {
+        const response = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: input.value })
+        });
+        const data = await response.json();
+        if (data.error) return show(data.error, true);
+        show(data.answer);
+        videos.replaceChildren(...data.videos.map(card));
+      } catch (err) {
+        show("Could not reach the app server. Is it still running?", true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
