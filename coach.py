@@ -26,7 +26,7 @@ When you have a tool result, write the answer:
 - Copy numbers and left/right directions exactly as given. Do not do your own arithmetic.
 - When describing several shots, use the "Pattern across these shots" lines. Never say shots were "consistently" or "all" off in one direction unless the pattern lines show that. Never mention hook or spin; they are not measured.
 - You cannot see any video. Never mention the bowler's body, form, approach or release. You may invite them to watch the clips shown below your answer.
-- The tip must be about where to aim or which measuring point to work on, based on the misses in the data.
+- Base the tip on the "Suggested tip" line if there is one, and never reverse its left/right direction.
 - The three measuring points are: laydown (where the ball first lands on the lane), arrows (where it crosses the arrows) and entry (where it reaches the pins). Positions are in boards.
 - Use plain language, under 150 words, no tables.
 - End with exactly one concrete tip, on its own line, starting with "Tip:"."""
@@ -171,6 +171,7 @@ def data_for_model(name, result):
                          f"{describe_miss(stats['min'])} to {describe_miss(stats['max'])}.")
         widest = max(labels, key=lambda p: result[p]["max"] - result[p]["min"])
         lines.append(f"Least consistent measuring point: {labels[widest]}.")
+        lines.append(f"Suggested tip: practise hitting the same board at the {labels[widest]} on every shot.")
         return "\n".join(lines)
 
     kinds = {
@@ -191,6 +192,13 @@ def data_for_model(name, result):
     largest = max(labels, key=lambda p: sum(abs(s["misses"][p]) for s in result))
     if any(s["total_miss"] for s in result):
         lines.append(f"Measuring point with the largest misses: {labels[largest]}.")
+        net = sum(s["misses"][largest] for s in result)
+        if name == "get_worst_shots" and net:
+            fix = "left" if net < 0 else "right"
+            lines.append(f"Suggested tip: these misses lean {'right' if net < 0 else 'left'} at the {labels[largest]}, "
+                         f"so try bringing the ball further {fix} there.")
+        else:
+            lines.append(f"Suggested tip: pay the most attention to hitting your target at the {labels[largest]}.")
     return "\n".join(lines)
 
 
