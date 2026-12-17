@@ -1,0 +1,34 @@
+"""Quick check of the four functions against the sample data. Run: python test_shots.py"""
+
+import shots
+
+
+# Run each function, print its result, and assert the basic properties it must have.
+def main():
+    data = shots.load_shots()
+    print(f"Loaded {len(data)} shots")
+
+    accuracy = shots.get_accuracy()
+    print(f"\nAccuracy over {accuracy['shot_count']} shots with 10 pins standing:")
+    for point in shots.POINTS:
+        stats = accuracy[point]
+        print(f"  {point:8} min {stats['min']:+5.1f}  max {stats['max']:+5.1f}  avg {stats['avg']:+5.1f}")
+        assert stats["min"] <= stats["avg"] <= stats["max"]
+
+    worst = shots.get_worst_shots()
+    best = shots.get_best_shots()
+    strikes = shots.get_strike_shots()
+    for title, group in (("Worst", worst), ("Best", best), ("Strikes", strikes)):
+        print(f"\n{title}:")
+        for s in group:
+            print(f"  #{s['id']:>2}  total miss {s['total_miss']:5.1f}  {s['video']}")
+
+    totals = sorted(shots.with_misses(s)["total_miss"] for s in data)
+    assert [s["total_miss"] for s in worst] == totals[::-1][:3]
+    assert [s["total_miss"] for s in best] == totals[:3]
+    assert all(s["pins_standing_start"] == 10 and s["pins_standing_end"] == 0 for s in strikes)
+    print("\nAll checks passed.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,94 @@
+"""The four shot-analysis functions: plain Python, no AI."""
+
+import json
+import math
+from pathlib import Path
+
+DATA_FILE = Path(__file__).resolve().parent / "data" / "shots.json"
+
+POINTS = ("laydown", "arrow", "entry")
+NUMERIC_FIELDS = (
+    "pins_standing_start", "pins_standing_end",
+    "laydown_board", "arrow_board", "entry_board",
+    "target_laydown", "target_arrow", "target_entry",
+    "ball_speed_mph",
+)
+
+
+class DataError(Exception):
+    """The shot data file is missing or unusable."""
+
+
+# Read and validate the shot list, raising DataError with a readable message if anything is wrong.
+def load_shots():
+    try:
+        shots = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise DataError(f"The shot data file is missing (expected at data/{DATA_FILE.name}).")
+    except (OSError, UnicodeDecodeError) as e:
+        raise DataError(f"The shot data file could not be read: {e}")
+    except json.JSONDecodeError as e:
+        raise DataError(f"The shot data file is not valid JSON (line {e.lineno}: {e.msg}).")
+
+    if not isinstance(shots, list):
+        raise DataError("The shot data file must contain a JSON list of shots.")
+    for position, shot in enumerate(shots, start=1):
+        if not isinstance(shot, dict):
+            raise DataError(f"Shot #{position} in the data file is not a JSON object.")
+        missing = [f for f in ("id", "video", *NUMERIC_FIELDS) if f not in shot]
+        if missing:
+            raise DataError(f"Shot #{position} in the data file is missing: {', '.join(missing)}.")
+        for field in NUMERIC_FIELDS:
+            value = shot[field]
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise DataError(f"Shot #{position} in the data file has a non-numeric {field}.")
+        if not isinstance(shot["video"], str):
+            raise DataError(f"Shot #{position} in the data file has a video value that is not a filename.")
+    return shots
+
+
+# Return how far one shot missed each target in boards (actual minus target, so the sign is kept).
+def shot_misses(shot):
+    return {p: round(shot[f"{p}_board"] - shot[f"target_{p}"], 1) for p in POINTS}
+
+
+# Return a shot with its per-target misses and its total absolute miss added.
+def with_misses(shot):
+    misses = shot_misses(shot)
+    return {**shot, "misses": misses, "total_miss": round(sum(abs(m) for m in misses.values()), 1)}
+
+
+# Return the min, max and average signed miss at each target, over shots that started with 10 pins.
+def get_accuracy():
+    first_balls = [s for s in load_shots() if s["pins_standing_start"] == 10]
+    if not first_balls:
+        return {"shot_count": 0}
+    result = {"shot_count": len(first_balls)}
+    for point in POINTS:
+        misses = [shot_misses(s)[point] for s in first_balls]
+        result[point] = {
+            "min": min(misses),
+            "max": max(misses),
+            "avg": round(sum(misses) / len(misses), 1),
+        }
+    return result
+
+
+# Return the n shots with the largest combined miss across all three targets, worst first.
+def get_worst_shots(n=3):
+    ranked = sorted(map(with_misses, load_shots()), key=lambda s: s["total_miss"], reverse=True)
+    return ranked[:max(n, 0)]
+
+
+# Return the n shots with the smallest combined miss across all three targets, best first.
+def get_best_shots(n=3):
+    ranked = sorted(map(with_misses, load_shots()), key=lambda s: s["total_miss"])
+    return ranked[:max(n, 0)]
+
+
+# Return every shot that started with 10 pins standing and ended with none.
+def get_strike_shots():
+    return [
+        with_misses(s) for s in load_shots()
+        if s["pins_standing_start"] == 10 and s["pins_standing_end"] == 0
+    ]
