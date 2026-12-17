@@ -18,7 +18,7 @@ import shots
 SYSTEM_PROMPT = """You are a friendly bowling coach for a beginner.
 
 You have tools that look up the bowler's recorded shots.
-- For any question about the bowler's shots, aim, accuracy, misses, strikes, spares or how to improve, call exactly one tool, the one that best fits.
+- For any question about the bowler's shots, aim, accuracy, misses, strikes, spares, stats or how to improve, call exactly one tool, the one that best fits.
 - If the question is not about their bowling, do not call a tool. Politely decline and say you only coach from their shot data.
 
 When you have a tool result, write the answer:
@@ -89,6 +89,12 @@ TOOLS = [
                        "Use for questions about spares or picking up remaining pins.",
         "parameters": {"type": "object", "properties": {}},
     }},
+    {"type": "function", "function": {
+        "name": "get_stats",
+        "description": "Summary statistics: strike percentage, spare percentage, ball path and average ball speeds. "
+                       "Use for questions about stats, statistics, percentages, ball speed or an overall summary.",
+        "parameters": {"type": "object", "properties": {}},
+    }},
 ]
 
 
@@ -149,6 +155,8 @@ def run_tool(name, raw_arguments):
         return shots.get_strike_shots()
     if name == "get_spare_shots":
         return shots.get_spare_shots()
+    if name == "get_stats":
+        return shots.get_stats()
     if name in ("get_worst_shots", "get_best_shots"):
         try:
             n = min(max(int(json.loads(raw_arguments or "{}").get("n", 3)), 1), 10)
@@ -197,6 +205,20 @@ def data_for_model(name, result):
                          "which has the lowest conversion rate.")
         return "\n".join(lines)
 
+    if name == "get_stats":
+        lines = ["These stats are already displayed to the bowler. Give a one or two sentence summary and a tip."]
+        strikes, spares = result["strikes"], result["spares"]
+        if strikes["attempts"]:
+            lines.append(f"- Strike percentage: {strikes['percentage']:g}% ({strikes['made']} of {strikes['attempts']} first balls). "
+                         f"Average first-ball speed: {strikes['avg_speed_mph']} mph.")
+        if spares["attempts"]:
+            lines.append(f"- Spare percentage: {spares['percentage']:g}% ({spares['made']} of {spares['attempts']} spare attempts). "
+                         f"Average spare-ball speed: {spares['avg_speed_mph']} mph.")
+        if strikes["attempts"] and spares["attempts"]:
+            weaker = "strikes" if strikes["percentage"] < spares["percentage"] else "spares"
+            lines.append(f"Suggested tip: {weaker} have the lower percentage, so make that the focus of the next practice session.")
+        return "\n".join(lines)
+
     kinds = {
         "get_worst_shots": "the shots that missed their targets by the most, worst first",
         "get_best_shots": "the shots that came closest to their targets, best first",
@@ -237,6 +259,9 @@ def data_for_model(name, result):
 def no_match_message(name, result):
     if name == "get_accuracy" and result["shot_count"] == 0:
         return "There are no shots with all 10 pins standing and a recorded target in your data yet, so I can't measure your accuracy."
+    if name == "get_stats":
+        empty = not result["strikes"]["attempts"] and not result["spares"]["attempts"]
+        return "There are no shots in your data yet, so there are no stats to show." if empty else None
     if name == "get_strike_shots" and not result:
         return "There are no strikes in your shot data yet. Keep bowling! You can ask to see your best shots instead."
     if name == "get_spare_shots" and not result:
@@ -285,7 +310,8 @@ def answer_question(question):
     if not text:
         raise CoachError("The AI returned an empty answer. Please try asking again.")
 
-    return {"answer": text, "function": name, "shots": result if isinstance(result, list) else []}
+    return {"answer": text, "function": name, "shots": result if isinstance(result, list) else [],
+            "stats": result if name == "get_stats" else None}
 
 
 if __name__ == "__main__":

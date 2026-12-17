@@ -106,6 +106,29 @@ def get_strike_shots():
     ]
 
 
+# Return strike and spare percentages, the range of boards used by first balls, and average ball speeds.
+def get_stats():
+    data = load_shots()
+    first = [s for s in data if s["pins_standing_start"] == 10]
+    spares = [s for s in data if 0 < s["pins_standing_start"] < 10]
+
+    def summary(group):
+        made = sum(s["pins_standing_end"] == 0 for s in group)
+        return {
+            "attempts": len(group),
+            "made": made,
+            "percentage": round(100 * made / len(group), 1) if group else None,
+            "avg_speed_mph": round(sum(s["ball_speed_mph"] for s in group) / len(group), 1) if group else None,
+        }
+
+    # Boards are numbered from the right, so the highest board is the furthest left.
+    path = {
+        p: {"left": max(s[f"{p}_board"] for s in first), "right": min(s[f"{p}_board"] for s in first)}
+        for p in POINTS
+    } if first else None
+    return {"strikes": summary(first), "spares": summary(spares), "ball_path": path}
+
+
 # Return every spare attempt (fewer than 10 pins standing at the start), converted or not.
 def get_spare_shots():
     return [with_misses(s) for s in load_shots() if 0 < s["pins_standing_start"] < 10]

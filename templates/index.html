@@ -131,6 +131,16 @@
     .miss-hit { color: var(--green); font-weight: 600; }
     .miss-close { color: #1fa35b; font-weight: 600; }
     .miss-far { color: #ff4d4d; font-weight: 600; }
+    .point { display: block; font-weight: 600; color: var(--white); }
+    #stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 760px; margin-top: 8px; }
+    #stats:empty { display: none; }
+    .stat { padding: 18px 20px; background: var(--raised); border-radius: 6px; border-top: 3px solid var(--violet); }
+    .stat.path { grid-column: 1 / -1; border-top-color: var(--cyan); }
+    .stat h3 { margin: 0; font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--ash); }
+    .stat-value { margin: 4px 0 0; font-family: var(--display); font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 800; line-height: 1.05; color: var(--white); }
+    .stat small { display: block; margin-top: 6px; font-size: 12px; color: var(--ash); }
+    .stat ul { list-style: none; margin: 8px 0 0; padding: 0; color: var(--white); }
+    .stat li { padding: 6px 0; border-top: 1px solid var(--smoke); }
     .card.strike { border-top-color: var(--green); }
     .card.strike h3, .card.strike li:first-child { color: var(--green); }
 
@@ -155,7 +165,7 @@
 
   <main>
     <h1>Bowling Coach AI</h1>
-    <p class="sub">Ask about your shots: your accuracy, best shots, worst shots, strikes or spares.</p>
+    <p class="sub">Ask about your shots: your accuracy, best shots, worst shots, strikes, spares or stats.</p>
     <div class="examples">
       <p class="examples-label">Questions you can ask</p>
       <div id="examples"></div>
@@ -169,6 +179,7 @@
       <button id="ask">Ask</button>
     </form>
     <div id="answer" role="status"></div>
+    <div id="stats"></div>
     <div id="videos"></div>
   </main>
 
@@ -178,6 +189,7 @@
     const button = document.getElementById("ask");
     const answer = document.getElementById("answer");
     const videos = document.getElementById("videos");
+    const statsBox = document.getElementById("stats");
 
     // Show text in the answer area, styled as an error when isError is true.
     function show(text, isError) {
@@ -193,7 +205,8 @@
       "Show me my worst shots",
       "What went wrong on my worst shots?",
       "Show me my strikes",
-      "Show me my spares"
+      "Show me my spares",
+      "Show me my stats"
     ];
     const suggestions = document.getElementById("suggestions");
     let matches = [];
@@ -280,7 +293,7 @@
         svg.append(svgEl("line", { x1: x(b), x2: x(b), y1: 8, y2: 318, stroke: "var(--smoke)", "stroke-width": .5 }));
       for (let row = 0; row < 4; row++)
         for (let i = 0; i <= row; i++)
-          svg.append(svgEl("circle", { cx: left + width / 2 + (i - row / 2) * 31, cy: 46 - row * 9, r: 3.5, fill: "var(--iron)" }));
+          svg.append(svgEl("circle", { cx: left + width / 2 + (i - row / 2) * 31, cy: 46 - row * 9, r: 3.5, fill: "var(--white)" }));
       for (let i = 0; i < 7; i++) {
         const cx = x(5 + i * 5), cy = 205 - (3 - Math.abs(i - 3)) * 7;
         svg.append(svgEl("path", { d: `M${cx} ${cy - 5}l4 9h-8z`, fill: "var(--iron)" }));
@@ -340,18 +353,55 @@
 
     // Build the list row for one measuring point, coloring the miss by how far it was from the target.
     function missRow(shot, key, label) {
-      const row = el("li", label + ": ");
+      const row = el("li");
+      const name = el("span", label);
+      name.className = "point";
+      row.append(name, "Board: " + shot.boards[key] + " (");
       const text = shot.misses[key];
       if (!shot.targets) {
-        row.append(text);
+        row.append(text + ")");
         return row;
       }
       const miss = Math.round(Math.abs(shot.boards[key] - shot.targets[key]) * 10) / 10;
       const number = text.match(/^[\d.]+/);
       const value = el("span", number ? number[0] : text);
       value.className = miss === 0 ? "miss-hit" : miss <= 2 ? "miss-close" : "miss-far";
-      row.append(value, number ? text.slice(number[0].length) : "");
+      const rest = number ? text.slice(number[0].length).replace(/^ boards?/, "") : "";
+      row.append(value, rest + ")");
       return row;
+    }
+
+    // Build the tiles for the stats summary: percentages, ball path and average speeds.
+    function statTiles(stats) {
+      const tile = (label, value, detail) => {
+        const node = el("div");
+        node.className = "stat";
+        const title = el("h3", label);
+        node.append(title, el("p", value));
+        node.firstElementChild.nextElementSibling.className = "stat-value";
+        if (detail) node.append(el("small", detail));
+        return node;
+      };
+      const percent = g => g.attempts ? g.percentage + "%" : "No data";
+      const speed = g => g.attempts ? g.avg_speed_mph + " mph" : "No data";
+      const path = el("div");
+      path.className = "stat path";
+      path.append(el("h3", "Ball path"));
+      if (stats.ball_path) {
+        const list = el("ul");
+        for (const [key, label] of [["laydown", "Laydown"], ["arrow", "Arrows"], ["entry", "Entry"]])
+          list.append(el("li", label + " (Board " + stats.ball_path[key].left + " to " + stats.ball_path[key].right + ")"));
+        path.append(list, el("small", "Furthest left to furthest right, across " + stats.strikes.attempts + " first balls"));
+      } else {
+        path.append(el("small", "No data"));
+      }
+      return [
+        tile("Strike percentage", percent(stats.strikes), stats.strikes.made + " of " + stats.strikes.attempts + " first balls"),
+        tile("Spare percentage", percent(stats.spares), stats.spares.made + " of " + stats.spares.attempts + " spare attempts"),
+        tile("Average ball speed (Strikes)", speed(stats.strikes), "Shots starting with 10 pins"),
+        tile("Average ball speed (Spares)", speed(stats.spares), "Shots starting with fewer than 10 pins"),
+        path
+      ];
     }
 
     // Build the card for one shot: its clip (or a placeholder) and its measured misses.
@@ -396,6 +446,7 @@
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       videos.replaceChildren();
+      statsBox.replaceChildren();
       if (!input.value.trim()) return show("Please type a question about your shots first.", true);
       button.disabled = true;
       show("Looking at your shots... (a local model can take 10-30 seconds)");
@@ -408,6 +459,7 @@
         const data = await response.json();
         if (data.error) return show(data.error, true);
         show(data.answer);
+        if (data.stats) statsBox.replaceChildren(...statTiles(data.stats));
         videos.replaceChildren(...data.videos.map(card));
       } catch (err) {
         show("Could not reach the app server. Is it still running?", true);

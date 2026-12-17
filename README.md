@@ -20,7 +20,7 @@ Shot-tracking apps record which board the ball landed on, crossed at the arrows 
 How a question is answered:
 
 1. The browser sends the question to the Flask backend.
-2. The model chooses one of five functions: accuracy, worst shots, best shots, strikes or spares. If it chooses none, the app returns a fixed "I only coach from your shots" reply.
+2. The model chooses one of six functions: accuracy, worst shots, best shots, strikes, spares or stats. If it chooses none, the app returns a fixed "I only coach from your shots" reply.
 3. Python runs the function on `data/shots.json` and does all the maths, including left/right directions.
 4. The model receives those results as short sentences and writes the explanation and tip.
 5. The backend returns the answer plus the matching shots and their clips. **Videos, and their filenames, are never sent to the model.**
@@ -81,7 +81,7 @@ Real output from the app, running `qwen2.5` on Ollama against the included shot 
 ## Known limitations
 
 - **The wording can still be wrong.** Python computes the numbers, but a small model writes the prose and can overgeneralise or add claims the data does not support, such as saying a shot hit the pocket. The measurements on each video card come straight from the data and are the source of truth.
-- **It only answers five kinds of question, one at a time.** There is no chat history, and a question needing two functions ("compare my strikes to my worst shots") gets only one. A bowling question the model fails to match to a function receives the off-topic reply.
+- **It only answers six kinds of question, one at a time.** There is no chat history, and a question needing two functions ("compare my strikes to my worst shots") gets only one. A bowling question the model fails to match to a function receives the off-topic reply.
 - **Left/right assumes a right-handed bowler** (board numbers increase to the left). Directions would be reversed for a left-hander.
 - **The AI never watches the video.** It cannot comment on footwork, release or body position, and does not know about lane oil or which pins were left standing.
 - **"Best" and "worst" are a simple sum** of the misses at the three points, weighted equally, and include spare attempts as well as first balls.

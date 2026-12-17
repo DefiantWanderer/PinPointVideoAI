@@ -30,6 +30,10 @@ def main():
     assert [s["total_miss"] for s in best] == totals[:3]
     assert all(s["pins_standing_start"] == 10 and s["pins_standing_end"] == 0 for s in strikes)
     assert all(0 < s["pins_standing_start"] < 10 for s in spares)
+    stats = shots.get_stats()
+    print(f"\nStats: {stats}")
+    assert stats["strikes"]["made"] == len(strikes)
+    assert stats["spares"]["attempts"] == len(spares)
     print("\nAll checks passed.")
 
 
