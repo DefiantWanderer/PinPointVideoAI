@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bowling Coach AI</title>
+  <link rel="icon" type="image/png" href="/static/pinpoint-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -44,7 +45,42 @@
     a { color: var(--white); text-decoration-thickness: 1px; text-underline-offset: 4px; }
     :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 
-    main { max-width: 1100px; margin: 0 auto; padding: 72px 36px 64px; }
+    header.site {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 10;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      padding-inline: max(36px, calc((100% - 1200px) / 2 + 36px));
+      background: linear-gradient(to bottom,
+        color-mix(in srgb, #0a0d1c 98%, transparent),
+        color-mix(in srgb, #0a0d1c 96%, transparent) 66%,
+        transparent);
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #22d3ff;
+      text-decoration: none;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-weight: 800;
+      font-size: 1.3rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .logo img {
+      display: block;
+      height: 30px;
+      width: auto;
+    }
+    .logo:focus-visible {
+      outline: 2px solid #22d3ff;
+      outline-offset: 3px;
+    }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 136px 36px 64px; }
     h1 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(2.8rem, 6vw, 5.4rem); line-height: 1.02; letter-spacing: 0.01em; color: var(--white); margin: 0; }
     .sub { color: var(--ash); margin: 16px 0 32px; }
 
@@ -74,7 +110,7 @@
     .card.strike h3, .card.strike li:first-child { color: var(--green); }
 
     @media (max-width: 680px) {
-      main { padding: 48px 20px; }
+      main { padding: 112px 20px 48px; }
       form { flex-direction: column; }
       input { flex: none; }
       .card { justify-self: center; }
@@ -86,6 +122,12 @@
   </style>
 </head>
 <body>
+  <header class="site">
+    <a class="logo" href="/" aria-label="PinPoint home">
+      <img src="/static/pinpoint-logo.png" alt="">PinPoint
+    </a>
+  </header>
+
   <main>
     <h1>Bowling Coach AI</h1>
     <p class="sub">Ask about your shots: your accuracy, best shots, worst shots or strikes.</p>
