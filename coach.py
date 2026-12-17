@@ -185,7 +185,7 @@ def data_for_model(name, result):
             misses = "no target was recorded, so misses are unknown."
         else:
             misses = "; ".join(f"{labels[p]} {describe_miss(m)}" for p, m in s["misses"].items())
-            misses += f". Total {s['total_miss']:g} boards off."
+            misses += "."  # The summed miss is left out: the model misreads it as a distance.
         lines.append(f"- Shot {s['id']} ({s['pins_standing_start']} pins before, {s['pins_standing_end']} left after, "
                      f"{s['ball_speed_mph']} mph): {misses}")
     result = [s for s in result if s["misses"] is not None]
