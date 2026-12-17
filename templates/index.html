@@ -84,7 +84,18 @@
     h1 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(2.8rem, 6vw, 5.4rem); line-height: 1.02; letter-spacing: 0.01em; color: var(--white); margin: 0; }
     .sub { color: var(--ash); margin: 16px 0 32px; }
 
-    form { display: flex; gap: 8px; max-width: 760px; }
+    .examples { max-width: 860px; margin-bottom: 16px; }
+    .examples-label { margin: 0 0 8px; font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--violet); }
+    #examples { display: flex; flex-wrap: wrap; gap: 8px; }
+    #examples button { padding: 7px 12px; font-family: var(--sans); font-size: 14px; font-weight: 500; color: var(--whisper); background: var(--raised); border-color: var(--smoke); border-radius: 6px; text-align: left; }
+    #examples button:hover { background: var(--accent); border-color: var(--accent); color: var(--void); }
+
+    form { display: flex; gap: 8px; max-width: 760px; align-items: flex-start; }
+    .field { position: relative; flex: 1; min-width: 0; display: flex; }
+    #suggestions { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; background: var(--raised-2); border: 1px solid var(--smoke); border-radius: 6px; }
+    #suggestions[hidden] { display: none; }
+    #suggestions li { padding: 9px 10px; border-radius: 2px; cursor: pointer; }
+    #suggestions li.active { background: var(--accent); color: var(--void); }
     input { flex: 1; min-width: 0; padding: 11px 14px; font: inherit; background: var(--raised-2); color: var(--whisper); border: 1px solid var(--smoke); border-radius: 6px; }
     input::placeholder { color: var(--iron); }
     button { padding: 11px 22px; font-family: var(--display); font-size: 17px; font-weight: 700; background: transparent; color: var(--white); border: 1px solid var(--white); border-radius: 2px; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
@@ -99,20 +110,27 @@
     main:has(#ask:disabled) #answer { color: var(--ash); margin-top: 24px; }
     main:has(#ask:disabled) #answer::before { content: none; }
 
-    #videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px; margin-top: 24px; }
-    .card { width: 100%; max-width: 280px; min-width: 0; justify-self: start; background: var(--raised); border-radius: 6px; padding: 12px; font-size: 14px; border-top: 3px solid transparent; }
+    #videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 8px; margin-top: 24px; }
+    .card { width: 100%; max-width: 420px; min-width: 0; justify-self: start; background: var(--raised); border-radius: 6px; padding: 12px; font-size: 14px; border-top: 3px solid transparent; }
     .card h3 { margin: 0 0 10px; font-family: var(--display); font-size: 1.15rem; font-weight: 700; line-height: 1.15; text-transform: uppercase; color: var(--white); overflow-wrap: anywhere; min-height: 2.3em; }
     .card video, .placeholder { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 6px; background: var(--raised-2); }
     .placeholder { display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; color: var(--iron); overflow-wrap: anywhere; }
     .card ul { list-style: none; margin: 10px 0 0; padding: 0; color: var(--ash); line-height: 1.5; }
     .card li { padding: 6px 0; border-top: 1px solid var(--smoke); }
+    .lane { margin-top: 12px; padding: 12px; background: var(--raised-2); border-radius: 6px; }
+    .lane svg { display: block; width: 100%; max-width: 230px; height: auto; margin: 0 auto; }
+    .lane text { font-family: var(--sans); font-size: 9px; }
+    .legend { display: flex; justify-content: center; gap: 16px; margin-top: 8px; font-size: 12px; color: var(--ash); }
+    .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+    .legend .actual::before { background: var(--cyan); }
+    .legend .target::before { border: 1.5px solid var(--amber); box-sizing: border-box; }
     .card.strike { border-top-color: var(--green); }
     .card.strike h3, .card.strike li:first-child { color: var(--green); }
 
     @media (max-width: 680px) {
       main { padding: 112px 20px 48px; }
-      form { flex-direction: column; }
-      input { flex: none; }
+      form { flex-direction: column; align-items: stretch; }
+      .field { flex: none; }
       .card { justify-self: center; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -131,8 +149,16 @@
   <main>
     <h1>Bowling Coach AI</h1>
     <p class="sub">Ask about your shots: your accuracy, best shots, worst shots or strikes.</p>
+    <div class="examples">
+      <p class="examples-label">Questions you can ask</p>
+      <div id="examples"></div>
+    </div>
     <form id="form">
-      <input id="question" type="text" maxlength="500" placeholder="e.g. What went wrong on my worst shots?" aria-label="Your question">
+      <div class="field">
+        <input id="question" type="text" maxlength="500" placeholder="e.g. What went wrong on my worst shots?" aria-label="Your question"
+               autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+        <ul id="suggestions" role="listbox" hidden></ul>
+      </div>
       <button id="ask">Ask</button>
     </form>
     <div id="answer" role="status"></div>
@@ -151,6 +177,128 @@
       answer.textContent = text;
       answer.classList.toggle("error", !!isError);
       answer.style.display = "block";
+    }
+
+    const QUESTIONS = [
+      "How accurate am I?",
+      "What should I work on?",
+      "Show me my best shots",
+      "Show me my worst shots",
+      "What went wrong on my worst shots?",
+      "Show me my strikes"
+    ];
+    const suggestions = document.getElementById("suggestions");
+    let matches = [];
+    let active = -1;
+
+    // Put a suggested question in the box and submit it, unless a request is already running.
+    function choose(question) {
+      if (button.disabled) return;
+      input.value = question;
+      closeSuggestions();
+      input.blur();
+      form.requestSubmit();
+    }
+
+    // Hide the suggestion list.
+    function closeSuggestions() {
+      suggestions.hidden = true;
+      active = -1;
+      input.setAttribute("aria-expanded", "false");
+    }
+
+    // Show the questions that contain every word typed so far.
+    function openSuggestions() {
+      const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+      matches = QUESTIONS.filter(q => words.every(w => q.toLowerCase().includes(w)));
+      if (!matches.length) return closeSuggestions();
+      active = -1;
+      suggestions.replaceChildren(...matches.map(q => {
+        const item = el("li", q);
+        item.setAttribute("role", "option");
+        item.addEventListener("mousedown", e => e.preventDefault());
+        item.addEventListener("click", () => choose(q));
+        return item;
+      }));
+      suggestions.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+    }
+
+    input.addEventListener("focus", openSuggestions);
+    input.addEventListener("click", openSuggestions);
+    input.addEventListener("input", openSuggestions);
+    input.addEventListener("blur", closeSuggestions);
+    input.addEventListener("keydown", (event) => {
+      if (suggestions.hidden || event.isComposing) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        active = active < 0 ? (step > 0 ? 0 : matches.length - 1) : (active + step + matches.length) % matches.length;
+        [...suggestions.children].forEach((item, i) => item.classList.toggle("active", i === active));
+      } else if (event.key === "Enter" && active >= 0) {
+        event.preventDefault();
+        choose(matches[active]);
+      } else if (event.key === "Escape") {
+        closeSuggestions();
+      }
+    });
+
+    document.getElementById("examples").append(...QUESTIONS.map(q => {
+      const chip = el("button", q);
+      chip.type = "button";
+      chip.addEventListener("click", () => choose(q));
+      return chip;
+    }));
+
+    // Create an SVG element with the given attributes and optional text.
+    function svgEl(tag, attrs, text) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const key in attrs) node.setAttribute(key, attrs[key]);
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    // Draw a top-down lane showing where the ball was, and where it was aimed, at the three measured points.
+    function laneDiagram(shot) {
+      const left = 50, width = 117;
+      const rows = [["laydown", "Laydown", 300], ["arrow", "Arrows", 205], ["entry", "Entry", 62]];
+      // Board 1 is on the right (right-handed numbering); values off the lane are drawn at its edge.
+      const x = board => left + (39.5 - Math.min(39.5, Math.max(0.5, board))) / 39 * width;
+      const svg = svgEl("svg", { viewBox: "0 0 210 330", role: "img", "aria-label": "Lane diagram for shot " + shot.id });
+      svg.append(svgEl("rect", { x: left, y: 8, width: width, height: 310, rx: 2, fill: "var(--void)", stroke: "var(--smoke)" }));
+      for (let b = 5; b < 39; b += 5)
+        svg.append(svgEl("line", { x1: x(b), x2: x(b), y1: 8, y2: 318, stroke: "var(--smoke)", "stroke-width": .5 }));
+      for (let row = 0; row < 4; row++)
+        for (let i = 0; i <= row; i++)
+          svg.append(svgEl("circle", { cx: left + width / 2 + (i - row / 2) * 31, cy: 46 - row * 9, r: 3.5, fill: "var(--iron)" }));
+      for (let i = 0; i < 7; i++) {
+        const cx = x(5 + i * 5), cy = 205 - (3 - Math.abs(i - 3)) * 7;
+        svg.append(svgEl("path", { d: `M${cx} ${cy - 5}l4 9h-8z`, fill: "var(--iron)" }));
+      }
+      const line = values => rows.map(([key, , y]) => x(values[key]) + "," + y).join(" ");
+      if (shot.targets)
+        svg.append(svgEl("polyline", { points: line(shot.targets), fill: "none", stroke: "var(--amber)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+      svg.append(svgEl("polyline", { points: line(shot.boards), fill: "none", stroke: "var(--cyan)", "stroke-width": 2, "stroke-linejoin": "round" }));
+      for (const [key, label, y] of rows) {
+        if (shot.targets)
+          svg.append(svgEl("circle", { cx: x(shot.targets[key]), cy: y, r: 6, fill: "none", stroke: "var(--amber)", "stroke-width": 1.5 }));
+        svg.append(svgEl("circle", { cx: x(shot.boards[key]), cy: y, r: 4, fill: "var(--cyan)" }));
+        svg.append(svgEl("text", { x: left - 5, y: y + 3, "text-anchor": "end", fill: "var(--ash)" }, label));
+        svg.append(svgEl("text", { x: left + width + 5, y: y - 1, fill: "var(--cyan)" }, shot.boards[key]));
+        if (shot.targets)
+          svg.append(svgEl("text", { x: left + width + 5, y: y + 10, fill: "var(--amber)" }, shot.targets[key]));
+      }
+      const box = el("div");
+      box.className = "lane";
+      const legend = el("div");
+      legend.className = "legend";
+      const actual = el("span", "Your ball");
+      actual.className = "actual";
+      const target = el("span", shot.targets ? "Target" : "No target recorded");
+      if (shot.targets) target.className = "target";
+      legend.append(actual, target);
+      box.append(svg, legend);
+      return box;
     }
 
     // Create an element of the given tag containing the given text.
@@ -183,6 +331,7 @@
       } else {
         node.append(placeholder("No clip added yet (" + shot.video + ")"));
       }
+      node.append(laneDiagram(shot));
       const list = el("ul");
       list.append(
         el("li", "Pins: " + shot.pins_standing_start + " before, " + shot.pins_standing_end + " left"),

@@ -26,6 +26,8 @@ def shot_card(shot):
             point: coach.describe_miss(shot["misses"][point]) if shot["misses"] else "no target recorded"
             for point in shots.POINTS
         },
+        "boards": {point: shot[f"{point}_board"] for point in shots.POINTS},
+        "targets": {point: shot[f"target_{point}"] for point in shots.POINTS} if shot["misses"] else None,
         "video": name,
         "video_url": url_for("static", filename=f"videos/{name}") if exists else None,
     }
