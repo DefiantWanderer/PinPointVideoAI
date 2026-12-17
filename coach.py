@@ -209,7 +209,7 @@ def data_for_model(name, result):
         else:
             misses = "; ".join(f"{labels[p]} {describe_miss(m)}" for p, m in s["misses"].items())
             misses += "."  # The summed miss is left out: the model misreads it as a distance.
-        number = str(s["id"]).split("_Shot_")[-1]  # Without the date, which the model misreads.
+        number = re.sub(r"^.*\(Shot (\d+)\)$", r"\1", str(s["id"]))  # Without the date, which the model misreads.
         lines.append(f"- Shot {number} ({s['pins_standing_start']} pins before, {s['pins_standing_end']} left after, "
                      f"{s['ball_speed_mph']} mph): {misses}")
     result = [s for s in result if s["misses"] is not None]

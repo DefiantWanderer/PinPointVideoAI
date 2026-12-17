@@ -112,7 +112,7 @@
 
     #videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 8px; margin-top: 24px; }
     .card { width: 100%; max-width: 420px; min-width: 0; justify-self: start; background: var(--raised); border-radius: 6px; padding: 12px; font-size: 14px; border-top: 3px solid transparent; }
-    .card h3 { margin: 0 0 10px; font-family: var(--display); font-size: 1.15rem; font-weight: 700; line-height: 1.15; text-transform: uppercase; color: var(--white); overflow-wrap: anywhere; min-height: 2.3em; }
+    .card h3 { margin: 0 0 10px; font-family: var(--display); font-size: 1.15rem; font-weight: 700; line-height: 1.15; color: var(--white); overflow-wrap: anywhere; min-height: 2.3em; }
     .card video, .placeholder { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 6px; background: var(--raised-2); }
     .placeholder { display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; color: var(--iron); overflow-wrap: anywhere; }
     .card ul { list-style: none; margin: 10px 0 0; padding: 0; color: var(--ash); line-height: 1.5; }
@@ -128,6 +128,9 @@
     .badge { flex: none; padding: 3px 9px; font-family: var(--display); font-size: 15px; font-weight: 700; line-height: 1.2; text-transform: uppercase; color: var(--void); border-radius: 2px; }
     .badge.converted { background: var(--green); }
     .badge.missed { background: var(--pink); }
+    .miss-hit { color: var(--green); font-weight: 600; }
+    .miss-close { color: #1fa35b; font-weight: 600; }
+    .miss-far { color: #ff4d4d; font-weight: 600; }
     .card.strike { border-top-color: var(--green); }
     .card.strike h3, .card.strike li:first-child { color: var(--green); }
 
@@ -269,6 +272,8 @@
       const rows = [["laydown", "Laydown", 300], ["arrow", "Arrows", 205], ["entry", "Entry", 62]];
       // Board 1 is on the right (right-handed numbering); values off the lane are drawn at its edge.
       const x = board => left + (39.5 - Math.min(39.5, Math.max(0.5, board))) / 39 * width;
+      // Spare attempts aim at whichever pins are left, so no target is drawn for them.
+      const targets = shot.pins_standing_start < 10 ? null : shot.targets;
       const svg = svgEl("svg", { viewBox: "0 0 210 330", role: "img", "aria-label": "Lane diagram for shot " + shot.id });
       svg.append(svgEl("rect", { x: left, y: 8, width: width, height: 310, rx: 2, fill: "var(--void)", stroke: "var(--smoke)" }));
       for (let b = 5; b < 39; b += 5)
@@ -291,17 +296,17 @@
         }
         return d;
       };
-      if (shot.targets)
-        svg.append(svgEl("path", { d: curve(shot.targets), fill: "none", stroke: "var(--amber)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+      if (targets)
+        svg.append(svgEl("path", { d: curve(targets), fill: "none", stroke: "var(--amber)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
       svg.append(svgEl("path", { d: curve(shot.boards), fill: "none", stroke: "var(--cyan)", "stroke-width": 2, "stroke-linejoin": "round" }));
       for (const [key, label, y] of rows) {
-        if (shot.targets)
-          svg.append(svgEl("circle", { cx: x(shot.targets[key]), cy: y, r: 6, fill: "none", stroke: "var(--amber)", "stroke-width": 1.5 }));
+        if (targets)
+          svg.append(svgEl("circle", { cx: x(targets[key]), cy: y, r: 6, fill: "none", stroke: "var(--amber)", "stroke-width": 1.5 }));
         svg.append(svgEl("circle", { cx: x(shot.boards[key]), cy: y, r: 4, fill: "var(--cyan)" }));
         svg.append(svgEl("text", { x: left - 5, y: y + 3, "text-anchor": "end", fill: "var(--ash)" }, label));
         svg.append(svgEl("text", { x: left + width + 5, y: y - 1, fill: "var(--cyan)" }, shot.boards[key]));
-        if (shot.targets)
-          svg.append(svgEl("text", { x: left + width + 5, y: y + 10, fill: "var(--amber)" }, shot.targets[key]));
+        if (targets)
+          svg.append(svgEl("text", { x: left + width + 5, y: y + 10, fill: "var(--amber)" }, targets[key]));
       }
       const box = el("div");
       box.className = "lane";
@@ -309,9 +314,12 @@
       legend.className = "legend";
       const actual = el("span", "Your ball");
       actual.className = "actual";
-      const target = el("span", shot.targets ? "Target" : "No target recorded");
-      if (shot.targets) target.className = "target";
-      legend.append(actual, target);
+      legend.append(actual);
+      if (shot.pins_standing_start === 10 || !shot.targets) {
+        const target = el("span", targets ? "Target" : "No target recorded");
+        if (targets) target.className = "target";
+        legend.append(target);
+      }
       box.append(svg, legend);
       return box;
     }
@@ -328,6 +336,22 @@
       const box = el("div", text);
       box.className = "placeholder";
       return box;
+    }
+
+    // Build the list row for one measuring point, coloring the miss by how far it was from the target.
+    function missRow(shot, key, label) {
+      const row = el("li", label + ": ");
+      const text = shot.misses[key];
+      if (!shot.targets) {
+        row.append(text);
+        return row;
+      }
+      const miss = Math.round(Math.abs(shot.boards[key] - shot.targets[key]) * 10) / 10;
+      const number = text.match(/^[\d.]+/);
+      const value = el("span", number ? number[0] : text);
+      value.className = miss === 0 ? "miss-hit" : miss <= 2 ? "miss-close" : "miss-far";
+      row.append(value, number ? text.slice(number[0].length) : "");
+      return row;
     }
 
     // Build the card for one shot: its clip (or a placeholder) and its measured misses.
@@ -359,9 +383,9 @@
       const list = el("ul");
       list.append(
         el("li", "Pins: " + shot.pins_standing_start + " before, " + shot.pins_standing_end + " left"),
-        el("li", "Laydown: " + shot.misses.laydown),
-        el("li", "Arrows: " + shot.misses.arrow),
-        el("li", "Entry: " + shot.misses.entry),
+        missRow(shot, "laydown", "Laydown"),
+        missRow(shot, "arrow", "Arrows"),
+        missRow(shot, "entry", "Entry"),
         el("li", "Speed: " + shot.ball_speed_mph + " mph")
       );
       node.append(list);
