@@ -2,11 +2,13 @@
 
 import json
 import math
+import statistics
 from pathlib import Path
 
 DATA_FILE = Path(__file__).resolve().parent / "data" / "shots.json"
 
 POINTS = ("laydown", "arrow", "entry")
+BALL_PATH_TARGET = {"laydown": 5, "arrow": 5, "entry": 15}
 TARGET_FIELDS = tuple(f"target_{p}" for p in POINTS)
 NUMERIC_FIELDS = (
     "pins_standing_start", "pins_standing_end",
@@ -106,6 +108,15 @@ def get_strike_shots():
     ]
 
 
+# Return the values that lie within 1.5 interquartile ranges of the middle half, dropping the outliers.
+def without_outliers(values):
+    if len(values) < 4:
+        return values
+    q1, _, q3 = statistics.quantiles(values, n=4, method="inclusive")
+    margin = 1.5 * (q3 - q1)
+    return [v for v in values if q1 - margin <= v <= q3 + margin]
+
+
 # Return strike and spare percentages, the range of boards used by first balls, and average ball speeds.
 def get_stats():
     data = load_shots()
@@ -121,11 +132,13 @@ def get_stats():
             "avg_speed_mph": round(sum(s["ball_speed_mph"] for s in group) / len(group), 1) if group else None,
         }
 
-    # Boards are numbered from the right, so the highest board is the furthest left.
-    path = {
-        p: {"left": max(s[f"{p}_board"] for s in first), "right": min(s[f"{p}_board"] for s in first)}
-        for p in POINTS
-    } if first else None
+    # The ball path only compares first balls aimed at the same line, so different targets don't widen it.
+    aimed = [s for s in first if all(s[f"target_{p}"] == BALL_PATH_TARGET[p] for p in POINTS)]
+    path = {} if aimed else None
+    for p in POINTS if aimed else ():
+        kept = without_outliers([s[f"{p}_board"] for s in aimed])
+        # Boards are numbered from the right, so the highest board is the furthest left.
+        path[p] = {"left": max(kept), "right": min(kept), "used": len(kept), "excluded": len(aimed) - len(kept)}
     return {"strikes": summary(first), "spares": summary(spares), "ball_path": path}
 
 

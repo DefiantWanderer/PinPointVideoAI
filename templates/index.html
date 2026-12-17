@@ -390,8 +390,13 @@
       if (stats.ball_path) {
         const list = el("ul");
         for (const [key, label] of [["laydown", "Laydown"], ["arrow", "Arrows"], ["entry", "Entry"]])
-          list.append(el("li", label + " (Board " + stats.ball_path[key].left + " to " + stats.ball_path[key].right + ")"));
-        path.append(list, el("small", "Furthest left to furthest right, across " + stats.strikes.attempts + " first balls"));
+        {
+          const p = stats.ball_path[key];
+          const item = el("li", label + " (Board " + p.left + " to " + p.right + ")");
+          item.append(el("small", p.used + " shots" + (p.excluded ? ", " + p.excluded + (p.excluded === 1 ? " outlier" : " outliers") + " ignored" : "")));
+          list.append(item);
+        }
+        path.append(list, el("small", "Furthest left to furthest right, for first balls aimed at 5-5-15, with outliers ignored"));
       } else {
         path.append(el("small", "No data"));
       }
